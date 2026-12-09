@@ -257,6 +257,20 @@ for p in $(ps -eo nice,pid,comm | awk '$1 < 0 && $3 ~ /^(rustc|cargo|rust-lld|py
   renice -n 0 -p "$p" >/dev/null 2>&1 && echo "reniced $(ps -o comm= -p "$p" 2>/dev/null) (pid $p) -> 0"
 done
 
+# orphan reaper: stopped processes whose parent died hold tens of GB in
+# swap (observed: benchmark workers frozen 4 days, ~30G). Reap T-state
+# processes older than 24h whose parent is init/systemd (reparented = the
+# driver that owned them is gone). Deliberate SIGSTOPs with a living
+# parent are never touched.
+for pid in $(ps -eo pid,stat,comm | awk '$2 ~ /^T/ {print $1}'); do
+  et=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ') || continue
+  pp=$(awk '{print $4}' /proc/$pid/stat 2>/dev/null)
+  [ "${et:-0}" -gt 86400 ] || continue
+  [ "$pp" = "1" ] || [ "$pp" = "693" ] || continue
+  n=$(ps -o comm= -p "$pid" 2>/dev/null)
+  kill -9 "$pid" 2>/dev/null && echo "reaped orphan ($n, pid $pid, ${et}s stopped)"
+done
+
 echo "=== after ==="
 df -h / | tail -1
 } >> "$LOG" 2>&1
