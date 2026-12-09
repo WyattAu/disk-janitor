@@ -18,7 +18,7 @@ SWFILE=/home/swapfile-tier2
 G="${1:-32}"
 
 echo ">> checking for existing setup"
-if swapon --show=NAME --noheadings | grep -qx "$SWFILE"; then
+if grep -qx "$SWFILE" < <(swapon --show=NAME --noheadings); then
   echo "already active: $SWFILE"; swapon --show; exit 0
 fi
 

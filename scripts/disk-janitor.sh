@@ -264,7 +264,7 @@ done
 # parent are never touched.
 for pid in $(ps -eo pid,stat,comm | awk '$2 ~ /^T/ {print $1}'); do
   et=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ') || continue
-  pp=$(awk '{print $4}' /proc/$pid/stat 2>/dev/null)
+  pp=$(awk '{print $4}' /proc/"$pid"/stat 2>/dev/null)
   [ "${et:-0}" -gt 86400 ] || continue
   [ "$pp" = "1" ] || [ "$pp" = "693" ] || continue
   n=$(ps -o comm= -p "$pid" 2>/dev/null)
