@@ -68,6 +68,21 @@ for inc in "$SHARED_TARGET/debug/incremental" "$SHARED_TARGET/release/incrementa
   fi
 done
 
+# graduated cap: when the shared target exceeds 150G, prune PER-CRATE
+# incremental dirs idle >6h even while the target overall stays hot —
+# the estate fleet rebuilds through one shared target continuously and
+# the old whole-dir idle gate never fired (165G observed 2026-12-14).
+sz_kb=$(du -sk "$SHARED_TARGET" 2>/dev/null | cut -f1)
+if [ "${sz_kb:-0}" -gt 157286400 ]; then
+  for crate in "$SHARED_TARGET"/debug/incremental/*/ "$SHARED_TARGET"/release/incremental/*/; do
+    [ -d "$crate" ] || continue
+    recent=$(find "$crate" -type f -newermt '6 hours ago' 2>/dev/null | wc -l)
+    [ "$recent" -eq 0 ] || continue
+    sz=$(du -sh "$crate" 2>/dev/null | cut -f1)
+    rm -rf "$crate" && echo "pruned cold per-crate incremental ($sz): $crate"
+  done
+fi
+
 # Out-of-tree target roots. Some loops run cargo with --target-dir pointing at
 # $HOME/dev/.targets/<name> (and ~/.cache/<name>-target). Those dirs are not
 # named `target`, so the sweep above never matches them — a 183G loop dir
