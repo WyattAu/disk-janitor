@@ -282,6 +282,14 @@ for p in $(pgrep -x opencode); do
   [ "${n:-1}" -le 0 ] && renice -n 5 -p "$p" >/dev/null 2>&1 && echo "reniced opencode (pid $p) -> 5"
 done
 
+# lean enforcement: Lean/lake/elan processes are FORBIDDEN on this
+# workstation (2026-12-15) — Lean work offloads to hosting01 (nix develop
+# + lake) or runs elsewhere; interactive builds here filled the disk and
+# saturated the CPU repeatedly. Kill on sight.
+for p in $(pgrep -x 'lean,lake' 2>/dev/null | tr ',' ' '); do
+  kill -9 "$p" 2>/dev/null && echo "killed Lean process (pid $p)"
+done
+
 # orphan reaper: stopped processes whose parent died hold tens of GB in
 # swap (observed: benchmark workers frozen 4 days, ~30G). Reap T-state
 # processes older than 24h whose parent is init/systemd (reparented = the
