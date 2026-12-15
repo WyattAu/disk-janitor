@@ -286,7 +286,7 @@ done
 # workstation (2026-12-15) — Lean work offloads to hosting01 (nix develop
 # + lake) or runs elsewhere; interactive builds here filled the disk and
 # saturated the CPU repeatedly. Kill on sight.
-for p in $(pgrep -x 'lean,lake' 2>/dev/null | tr ',' ' '); do
+for p in $(pgrep -x lean 2>/dev/null; pgrep -x lake 2>/dev/null); do
   kill -9 "$p" 2>/dev/null && echo "killed Lean process (pid $p)"
 done
 
