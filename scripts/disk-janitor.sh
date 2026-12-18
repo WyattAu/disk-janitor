@@ -271,11 +271,16 @@ fi
 # Batch compute spawned at nice 0 (rustc/cargo/cbmc from agent fleets) gets
 # pushed to 19, and the opencode fleet itself to 5, so interactive work
 # keeps absolute priority even between janitor sweeps (2026-12-13).
-for p in $(ps -eo nice,pid,comm | awk '$1 <= 0 && $3 ~ /^(rustc|cargo|rust-lld|python|python3|lean|node|bun|cargo-clippy|cbmc|clickhouse-serv)$/ {print $2}'); do
+# catch-all: ANY user process at nice <= 0 (whatever its name — the old
+# name-list approach whack-a-moled: queue_duel, miri, sccache, absence_check
+# all slipped through) gets demoted to 19. Desktop processes are excluded.
+# opencode fleet separately: -> 5 (agents stay above batch, below desktop).
+for p in $(ps -eo uid,nice,pid,comm | awk '$1 == 1000 && $2 <= 0 && $4 !~ /^(kwin_wayland|kwin_wayland_wr|plasmashell|Xwayland|Xorg|systemd|ksplash)$/ {print $3}'); do
+  renice -n 19 -p "$p" >/dev/null 2>&1 && echo "reniced $(ps -o comm= -p "$p" 2>/dev/null) (pid $p) -> 19"
+done
+for p in $(pgrep -x opencode); do
   n=$(ps -o nice= -p "$p" 2>/dev/null | tr -d ' ')
-  case "$n" in ''|*[^0-9-]*) continue ;; esac
-  [ "$n" -le 0 ] || continue
-  renice -n 19 -p "$p" >/dev/null 2>&1 && echo "reniced $(ps -o comm= -p "$p" 2>/dev/null) (pid $p) 0 -> 19"
+  [ "${n:-9}" -lt 5 ] && renice -n 5 -p "$p" >/dev/null 2>&1 && echo "reniced opencode (pid $p) -> 5"
 done
 for p in $(pgrep -x opencode); do
   n=$(ps -o nice= -p "$p" 2>/dev/null | tr -d ' ')
